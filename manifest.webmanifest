@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Départ aux feux",
+  "short_name": "Départ",
+  "description": "Cinq feux rouges s'allument, puis s'éteignent. Réagissez au plus vite, sans faux départ.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#24262c",
+  "theme_color": "#24262c",
+  "categories": ["games"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
