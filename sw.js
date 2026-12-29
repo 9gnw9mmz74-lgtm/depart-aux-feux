@@ -1,5 +1,5 @@
 // Rend le jeu jouable hors ligne. Changer VERSION à chaque mise à jour des fichiers.
-const PREFIX = 'depart-aux-feux-', VERSION = PREFIX + '1';
+const PREFIX = 'depart-aux-feux-', VERSION = PREFIX + '2';
 const FILES = ['./', 'manifest.webmanifest', 'fonts/saira-500.woff2', 'fonts/saira-600.woff2', 'fonts/saira-800.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

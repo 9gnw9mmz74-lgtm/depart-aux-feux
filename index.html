@@ -39,6 +39,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #foot{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
 #go{pointer-events:auto;background:#fff;color:var(--tar);border:0;border-radius:10px;font-weight:800;font-size:21px;padding:12px 28px;box-shadow:0 5px 0 #0006}
 #go:hover{background:#ffe4e4}#go:active{transform:translateY(3px);box-shadow:0 2px 0 #0006}
+#who{pointer-events:auto;background:var(--tar);border-radius:12px;padding:14px;width:min(100%,430px);display:grid;gap:10px}
+#who label{display:block;font-weight:600;font-size:16px}
+#who input{display:block;width:100%;height:46px;margin-top:4px;border:0;border-radius:8px;padding:0 12px;font:600 18px "Saira Semi Condensed",Arial,sans-serif;background:#fff;color:var(--tar);user-select:text;-webkit-user-select:text}
+#who .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#who button{background:#fff;color:var(--tar);border:0;border-radius:8px;font-weight:800;font-size:19px}
+#whoT{margin:0;font-size:15px;line-height:1.3}
+.row span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#board .row{grid-template-columns:2em minmax(0,1fr) 5.5em 4.6em}#board .row span:nth-child(3){text-align:right}
+#board{max-height:416px;overflow-y:auto}#net{margin:12px 0 0;font-size:15px}
 #hint{background:var(--tar);border-radius:8px;padding:8px 16px;font-weight:600;text-align:center}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:32px clamp(28px,5vw,72px);padding:clamp(26px,4vw,48px) max(16px,3vw,env(safe-area-inset-right)) calc(clamp(26px,4vw,48px) + env(safe-area-inset-bottom)) max(16px,3vw,env(safe-area-inset-left));max-width:1320px;margin:auto}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 22px}
@@ -67,11 +76,12 @@ p{margin:0 0 12px;max-width:62ch}
 <section id="stage" tabindex="-1" aria-label="Piste">
 <canvas id="cv" role="img" aria-label="Grille de départ vue de derrière votre voiture, sous un portique de cinq feux"></canvas>
 <div id="msg" aria-live="polite"></div>
-<div id="foot"><button id="go">Allumer les feux</button><div id="hint" hidden></div></div>
+<div id="foot"><button id="go">Allumer les feux</button><form id="who" hidden autocomplete="off"><div class="two"><label><span id="l1">Votre nom</span><input id="n1" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label><label id="l2">Joueur 2, à droite<input id="n2" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go"></label></div><p id="whoT" aria-live="polite"></p><button>Allumer les feux</button></form><div id="hint" hidden></div></div>
 </section>
 <main>
-<section id="cls"><h2 id="clsT">Réactions sur la grille</h2><div id="rows"></div></section>
-<section id="st"><h2>Vos départs</h2>
+<section id="cls"><h2 id="clsT">Réactions sur la grille</h2><div id="rows"></div><button class="txt" id="chg">Changer de joueur</button></section>
+<section><h2 id="boardT">Classement commun</h2><div id="board"></div><p id="net" aria-live="polite"></p></section>
+<section id="st"><h2 id="stT">Vos départs</h2>
 <dl class="nums"><div><dt>Record</dt><dd id="sBest"></dd></div><div><dt>Moyenne sur 5</dt><dd id="sAvg"></dd></div><div><dt>Faux départs</dt><dd id="sBad"></dd></div></dl>
 <div id="hist" role="img" aria-label="Vos dix derniers temps de réaction"></div>
 <button class="txt" id="clear">Effacer mes temps</button></section>
@@ -80,7 +90,8 @@ p{margin:0 0 12px;max-width:62ch}
 <p>Réagir avant l'extinction, ou moins de 0,1 s après, compte comme un faux départ : à cette vitesse, c'est de l'anticipation.</p>
 <p>En solo, vous partez 5e et toutes les voitures accélèrent pareil. Seule la réaction fait gagner ou perdre des places.</p>
 <p>Pas de son ? Montez le volume, puis touchez deux fois le bouton Son : un bip doit se faire entendre.</p>
-<p>En duel, le joueur 1 touche la moitié gauche ou la touche S, le joueur 2 la moitié droite ou la touche L.</p></section>
+<p>En duel, le joueur 1 touche la moitié gauche ou la touche S, le joueur 2 la moitié droite ou la touche L.</p>
+<p>Le nom et le meilleur temps de chaque joueur sont visibles par tous dans le classement commun. « Effacer mes temps » les retire aussi du classement.</p></section>
 <section id="inst" hidden><h2>Installer le jeu</h2><p id="instT"></p><button class="txt" id="instB" hidden>Installer</button></section>
 </main>
 <script>{
@@ -90,7 +101,54 @@ const fmt=(s,n=3)=>s.toFixed(n).replace('.',',');
 const KEY='depart-feux-v1';
 const S={mode:'solo',level:1,sound:true,times:[],bad:0,best:null,duel:[0,0]};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch{}
+S.players??=[];S.who??='';S.duo??=['',''];S.gone??=[];S.board??=null;
+S.device??=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+
+/* ---------- joueurs ---------- */
+const esc=t=>t.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),low=t=>t.toLowerCase();
+const clean=v=>{const t=[...v.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim()].slice(0,16).join('').trim();return/[\p{L}\p{N}]/u.test(t)?t:''};
+const NEW=()=>({best:null,times:[],bad:0,n:0,sent:''});
+function rec(name){
+  let p=S.players.find(q=>low(q.name)===low(name));
+  if(!p){p={name,...NEW()};
+    // les temps d'avant les noms reviennent au premier joueur inscrit
+    if(!S.players.length&&S.times.length){p.best=S.best;p.times=S.times;p.bad=S.bad;p.n=S.times.length;S.times=[];S.best=null;S.bad=0}
+    S.players.push(p)}
+  return p}
+const me=()=>S.who?rec(S.who):NEW();
+function note(name,r,bad){ // r : temps de réaction, ou null si raté
+  const p=rec(name),best=r!==null&&(p.best===null||r<p.best);
+  if(best)p.best=r;if(bad)p.bad++;p.n++;p.times=[...p.times,r].slice(-10);return best}
+
+/* ---------- classement commun ---------- */
+const API='https://depart-aux-feux.v9rm8vjkdd.workers.dev';
+let net='',busy=false,again=false;
+const call=async(path,body)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch(API+path,{method:body?'POST':'GET',body:body&&JSON.stringify({device:S.device,...body}),signal:c.signal});
+    if(!r.ok)throw Object.assign(Error(r.status),{status:r.status});const j=await r.json();if(!Array.isArray(j.top))throw Error('réponse');
+    S.board=j.top.filter(x=>typeof x.name==='string'&&typeof x.best==='number').map(x=>({name:x.name.slice(0,32),best:x.best,n:+x.n||0}))}
+  finally{clearTimeout(t)}};
+async function sync(){ // envoie ce qui manque, puis relit le classement
+  if(busy){again=true;return}busy=true;
+  try{
+    let fresh=false;
+    while(S.gone.length){const name=S.gone[0];await call('/scores/delete',{name});S.gone=S.gone.filter(x=>x!==name);fresh=true}
+    for(const p of[...S.players]){if(p.best===null)continue;const v=p.best.toFixed(3)+'/'+p.n;if(p.sent===v)continue;
+      try{await call('/scores',{name:p.name,best:+p.best.toFixed(3),n:Math.max(1,p.n)});fresh=true}catch(e){if(e.status!==400)throw e}
+      p.sent=v}
+    if(!fresh)await call('/scores');
+    net='ok'}
+  catch{net='off'}
+  busy=false;save();if(phase!=='lights'&&phase!=='go')board();
+  if(again){again=false;sync()}}
+function board(){
+  const m=new Map((S.board||[]).filter(x=>!S.gone.some(d=>low(d)===low(x.name))).map(x=>[low(x.name),{...x}]));
+  for(const p of S.players)if(p.best!==null){const k=low(p.name),x=m.get(k);if(!x)m.set(k,{name:p.name,best:p.best,n:p.n});else if(p.best<x.best)x.best=p.best}
+  const L=[...m.values()].sort((a,b)=>a.best-b.best),mine=(S.mode==='solo'?[S.who]:S.duo).map(low);
+  $('boardT').textContent=S.board?'Classement commun':'Classement sur cet appareil';
+  $('board').innerHTML=L.length?L.map((x,i)=>`<div class="row${mine.includes(low(x.name))?' me':''}"><span>${i+1}</span><span>${esc(x.name)}</span><span>${x.n} départ${x.n>1?'s':''}</span><span>${fmt(x.best)} s</span></div>`).join(''):'<span>Aucun temps pour le moment. À vous de jouer.</span>';
+  $('net').textContent=net==='off'?"Classement commun injoignable. Vos temps sont gardés ici et partiront à la prochaine connexion.":''}
 
 /* ---------- état de la course ---------- */
 const NAMES=['Moreau','Kessler','Tanaka','Duarte','Vous','Lindqvist','Okafor','Bellini'];
@@ -103,8 +161,8 @@ const setPhase=p=>{phase=p;stage.dataset.phase=p;stage.classList.toggle('live',p
 function grid(){
   if(S.mode==='solo'){
     const [a,b]=RANGE[S.level];
-    cars=NAMES.map((name,i)=>({name,col:COLS[i],x0:i%2?3.2:-3.2,x1:LANES[i],z0:(4-i)*GAP,r:i===4?null:a+Math.random()*(b-a),me:i===4}));
-  }else cars=[0,1].map(i=>({name:'Joueur '+(i+1),col:['#d9172f','#1f6fd1'][i],x0:i?1.65:-1.65,x1:i?1.65:-1.65,z0:0,r:null,me:true}));
+    cars=NAMES.map((name,i)=>({name:i===4&&S.who||name,col:COLS[i],x0:i%2?3.2:-3.2,x1:LANES[i],z0:(4-i)*GAP,r:i===4?null:a+Math.random()*(b-a),me:i===4}));
+  }else cars=[0,1].map(i=>({name:S.duo[i]||'Joueur '+(i+1),col:['#d9172f','#1f6fd1'][i],x0:i?1.65:-1.65,x1:i?1.65:-1.65,z0:0,r:null,me:true}));
 }
 const dist=(c,t)=>{ // t : secondes depuis l'extinction
   if(c.r===null)return 0;
@@ -141,18 +199,31 @@ function beep(){
 
 /* ---------- déroulé ---------- */
 function msg(big='',small='',word=false){$('msg').className=word?'word':'';$('msg').innerHTML=big?`<b>${big}</b><span>${small}</span>`:''}
+let edit=false;
+const asking=()=>edit||(S.mode==='solo'?!S.who:!S.duo[0]||!S.duo[1]);
+function foot(){ // bouton de départ, ou saisie des noms
+  const a=asking(),duel=S.mode==='duel';if(a&&$('who').hidden){$('n1').value=duel?S.duo[0]||S.who:S.who;$('n2').value=duel?S.duo[1]:'';$('whoT').textContent='Le nom et le record seront visibles par tous dans le classement.'}
+  $('who').hidden=!a;$('go').hidden=a;$('l2').hidden=!duel;$('l1').textContent=duel?'Joueur 1, à gauche':'Votre nom'}
+$('who').onsubmit=e=>{
+  e.preventDefault();const a=clean($('n1').value),b=clean($('n2').value),duel=S.mode==='duel';
+  if(!a||duel&&!b){$('whoT').textContent=duel?'Entrez les deux noms pour jouer.':'Entrez votre nom pour jouer.';$(a?'n2':'n1').focus();return}
+  if(duel&&low(a)===low(b)){$('whoT').textContent='Choisissez deux noms différents.';$('n2').focus();return}
+  if(duel){if(low(a)!==low(S.duo[0])||low(b)!==low(S.duo[1]))S.duel=[0,0];S.duo=[a,b].map(x=>rec(x).name)}else S.who=rec(a).name;
+  edit=false;save();stopT=0;document.activeElement?.blur?.();start();side()};
+$('chg').onclick=()=>{if(phase==='lights'||phase==='go')return;reset();edit=true;foot();stage.scrollIntoView({block:'start'});$('n1').focus({preventScroll:true});$('n1').select()};
 function start(){
   if(phase==='lights'||phase==='go'||performance.now()<stopT)return;
+  if(asking()){edit=true;foot();$(S.mode==='duel'&&$('n1').value?'n2':'n1').focus();return}
   audio();grid();setPhase('lights');lit=0;t0=0;hold0=performance.now();nextAt=performance.now()+900;outAt=0;msg();
-  $('go').hidden=true;$('hint').hidden=false;
+  $('go').hidden=true;$('who').hidden=true;$('hint').hidden=false;
   $('hint').textContent=S.mode==='solo'?"Touchez ou Espace à l'extinction":'J1 : gauche ou S. J2 : droite ou L.';
   stage.focus({preventScroll:true});wake()}
 function finish(){
-  setPhase('done');stopT=performance.now()+600;$('go').hidden=false;$('hint').hidden=true;$('go').textContent='Nouveau départ';save();side()}
+  setPhase('done');stopT=performance.now()+600;$('hint').hidden=true;$('go').textContent='Nouveau départ';foot();save();side();sync()}
 function falseStart(c,early){
   c.bad=true;hold0=performance.now();
-  if(S.mode==='solo'){S.bad++;S.times.push(null);S.times=S.times.slice(-10);msg('Faux départ',early?`${fmt(early)} s : trop tôt pour être une réaction`:'Les feux étaient encore allumés',true)}
-  else{const w=cars.indexOf(c)?0:1;S.duel[w]++;msg('Faux départ',`${c.name} a bougé trop tôt. Point pour le joueur ${w+1}.`,true)}
+  if(S.mode==='solo'){note(c.name,null,true);msg('Faux départ',early?`${fmt(early)} s : trop tôt pour être une réaction`:'Les feux étaient encore allumés',true)}
+  else{const w=cars.indexOf(c)?0:1;S.duel[w]++;note(c.name,null,true);msg('Faux départ',`${esc(c.name)} a bougé trop tôt. Point pour ${esc(cars[w].name)}.`,true)}
   finish()}
 function press(i,ts){
   if(phase!=='lights'&&phase!=='go')return;
@@ -162,8 +233,7 @@ function press(i,ts){
   const r=(ts-t0)/1000;if(r<MIN)return falseStart(c,Math.max(.001,r));
   c.r=r;
   if(S.mode==='solo'){
-    c.rec=S.best===null||r<S.best;if(c.rec)S.best=r;
-    S.times.push(r);S.times=S.times.slice(-10);save();
+    c.rec=note(c.name,r);save();
     msg(fmt(r)+' s',verdict(r));
     if(reduce)endRace();
   }else if(cars.every(k=>k.r!==null)&&reduce)endRace()}
@@ -173,28 +243,30 @@ function endRace(){
   if(phase!=='go')return;
   if(S.mode==='solo'){
     const p=order().indexOf(cars[4])+1,r=cars[4].r,d=5-p,pl=n=>n+(n>1?' places':' place');
-    if(r===null){S.times.push(null);S.times=S.times.slice(-10);msg('Moteur calé',"Vous n'avez pas réagi. Le peloton est parti.",true)}
+    if(r===null){note(cars[4].name,null);msg('Moteur calé',"Vous n'avez pas réagi. Le peloton est parti.",true)}
     else msg(fmt(r)+' s',`${cars[4].rec?'Nouveau record. ':''}${p===1?'1er':p+'e'} au premier virage, ${d>0?pl(d)+' gagnée'+(d>1?'s':''):d<0?pl(-d)+' perdue'+(d<-1?'s':''):'position conservée'}`);
   }else{
+    for(const c of cars)note(c.name,c.r);
     const [a,b]=cars.map(c=>c.r??Infinity);
     if(a===b)msg('Égalité','Aucun point',true);
-    else{const w=a<b?0:1,df=Math.abs(a-b);S.duel[w]++;msg('Joueur '+(w+1),isFinite(df)?`gagne avec ${fmt(df)} s d'avance`:"gagne, l'autre n'est pas parti",true)}
+    else{const w=a<b?0:1,df=Math.abs(a-b);S.duel[w]++;msg(esc(cars[w].name),isFinite(df)?`gagne avec ${fmt(df)} s d'avance`:"gagne, l'autre n'est pas parti",true)}
   }
   finish()}
 
 /* ---------- panneaux ---------- */
 function side(){
+  const P=me();board();
   for(const id of['mode','level'])for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.v==S[id]);
   $('sound').setAttribute('aria-pressed',S.sound);$('level').hidden=S.mode!=='solo';
   const solo=S.mode==='solo',done=phase==='done',bad=cars.some(c=>c.bad);
-  $('clsT').textContent=solo?(done&&!bad?'Classement au premier virage':'Grille de départ'):`Score : ${S.duel[0]} à ${S.duel[1]}`;
+  $('clsT').textContent=solo?(done&&!bad?'Classement au premier virage':'Grille de départ'):`Score : ${S.duel[0]} à ${S.duel[1]}`;$('stT').textContent=S.who?'Départs de '+S.who:'Vos départs';$('chg').textContent=solo?'Changer de joueur':'Changer les joueurs';$('chg').hidden=asking();
   const show=done&&!bad,list=show?order():cars,max=Math.max(.5,...cars.map(c=>Math.min(c.r||0,1)));
-  $('rows').innerHTML=list.map((c,i)=>`<div class="row${c.me?' me':''}"><span>${i+1}</span><span>${c.name}</span><span>${show&&c.r?`<i style="width:${Math.min(100,c.r/max*100)}%"></i>`:''}</span><span>${c.bad?'faux dép.':show?(c.r?fmt(c.r)+' s':'calé'):''}</span></div>`).join('');
+  $('rows').innerHTML=list.map((c,i)=>`<div class="row${c.me?' me':''}"><span>${i+1}</span><span>${esc(c.name)}</span><span>${show&&c.r?`<i style="width:${Math.min(100,c.r/max*100)}%"></i>`:''}</span><span>${c.bad?'faux dép.':show?(c.r?fmt(c.r)+' s':'calé'):''}</span></div>`).join('');
   $('st').hidden=!solo;
-  const ok=S.times.filter(t=>t!==null).slice(-5);
-  $('sBest').textContent=S.best===null?'–':fmt(S.best);$('sAvg').textContent=ok.length?fmt(ok.reduce((a,b)=>a+b)/ok.length):'–';$('sBad').textContent=S.bad;
-  $('hist').innerHTML=S.times.length?S.times.map(t=>t===null?'<div class="bad" style="height:12%"><em>raté</em></div>':`<div class="${t===S.best?'best':''}" style="height:${Math.min(82,Math.max(8,t/.6*82))}%"><em>${fmt(t,2)}</em></div>`).join(''):'<span>Votre premier temps apparaîtra ici.</span>';
-  $('clear').textContent='Effacer mes temps';$('clear').hidden=!S.times.length&&S.best===null}
+  const ok=P.times.filter(t=>t!==null).slice(-5);
+  $('sBest').textContent=P.best===null?'–':fmt(P.best);$('sAvg').textContent=ok.length?fmt(ok.reduce((a,b)=>a+b)/ok.length):'–';$('sBad').textContent=P.bad;
+  $('hist').innerHTML=P.times.length?P.times.map(t=>t===null?'<div class="bad" style="height:12%"><em>raté</em></div>':`<div class="${t===P.best?'best':''}" style="height:${Math.min(82,Math.max(8,t/.6*82))}%"><em>${fmt(t,2)}</em></div>`).join(''):'<span>Votre premier temps apparaîtra ici.</span>';
+  $('clear').textContent='Effacer mes temps';$('clear').hidden=!P.times.length&&P.best===null}
 
 /* ---------- dessin ---------- */
 let W=0,H=0,F=1,HZ=0,camX=0,camZ=0;const CH=2.6,BACK=7;
@@ -288,19 +360,20 @@ const ro=new ResizeObserver(()=>{const d=Math.min(2,devicePixelRatio||1);W=stage
 
 /* ---------- commandes ---------- */
 $('go').onclick=start;
-stage.addEventListener('pointerdown',e=>{if(e.target===$('go'))return;if(stage.classList.contains('live')){e.preventDefault();press(e.clientX-stage.getBoundingClientRect().left<W/2?0:1,e.timeStamp)}});
+stage.addEventListener('pointerdown',e=>{if(stage.classList.contains('live')){e.preventDefault();press(e.clientX-stage.getBoundingClientRect().left<W/2?0:1,e.timeStamp)}});
 addEventListener('keydown',e=>{
-  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase(),live=stage.classList.contains('live');
+  if(e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase(),live=stage.classList.contains('live');
   if(live){const i=S.mode==='solo'?(k===' '||k==='enter'?0:-1):k==='s'?0:k==='l'?1:-1;if(k===' ')e.preventDefault();if(i>=0){e.preventDefault();press(i,e.timeStamp)}}
-  else if(k===' '&&!e.target.closest?.('button')){e.preventDefault();start()}});
-function reset(){stopT=0;t0=0;lit=0;grid();setPhase('idle');msg();$('go').hidden=false;$('go').textContent='Allumer les feux';$('hint').hidden=true;side();draw(performance.now())}
+  else if(k===' '&&!e.target.closest?.('button,input')){e.preventDefault();start()}});
+function reset(){stopT=0;t0=0;lit=0;grid();setPhase('idle');msg();edit=false;$('who').hidden=true;foot();$('go').textContent='Allumer les feux';$('hint').hidden=true;side();draw(performance.now())}
 for(const id of['mode','level'])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[id]=id==='level'?+b.dataset.v:b.dataset.v;if(id==='mode')S.duel=[0,0];save();reset()};
 $('sound').onclick=()=>{if($('sound').textContent==='Son bloqué')S.sound=true;else S.sound=!S.sound;label('Son');if(S.sound){audio();beep()}else mute?.pause();save();side()};
-$('clear').onclick=e=>{if(e.target.textContent!=='Confirmer ?'){e.target.textContent='Confirmer ?';return}S.times=[];S.best=null;S.bad=0;save();side()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){mute?.pause();if(phase==='lights'||phase==='go')reset()}});
+$('clear').onclick=e=>{if(e.target.textContent!=='Confirmer ?'){e.target.textContent='Confirmer ?';return}const p=me();if(p.best!==null&&!S.gone.includes(p.name))S.gone.push(p.name);if(S.board)S.board=S.board.filter(x=>low(x.name)!==low(p.name));S.players=S.players.filter(q=>q!==p);save();side();sync()};
+addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){mute?.pause();if(phase==='lights'||phase==='go')reset()}else if(phase!=='lights'&&phase!=='go')sync()});
 // iOS suspend le son après un appel ou un passage en arrière-plan : on le relance au toucher suivant
 for(const ev of['touchend','click'])addEventListener(ev,()=>{if(ac&&S.sound&&(ac.state!=='running'||mute?.paused)){unlock();ac.resume()?.catch?.(()=>{})}},true);
-reset();ro.observe(stage);
+reset();ro.observe(stage);sync();
 
 /* ---------- application installable ---------- */
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

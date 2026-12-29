@@ -1,0 +1,10 @@
+{
+  // Classement commun, sur l'offre gratuite de Cloudflare. Aucune clé à remplir.
+  "name": "depart-aux-feux",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "SCORES", "class_name": "Scores" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Scores"] }]
+}
